@@ -1,2 +1,20 @@
+# Flutter
 .dart_tool/
 build/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+venv/
+.venv/
+
+# Environment variables
+.env
+
+# Local databases
+*.db
+
+# IDE
+.vscode/
+.idea/
