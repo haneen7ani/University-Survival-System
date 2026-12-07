@@ -1,6 +1,6 @@
-/// Sample data used until the backend is connected.
-/// Everything here will later come from the API (per university, faculty,
-/// program and level).
+//Sample data used until the backend is connected.
+// Everything here will later come from the API (per university, faculty,
+// program and level).
 
 class Course {
   const Course({
@@ -20,18 +20,50 @@ class Course {
   final String prerequisite;
 
   String get meta {
-    final pre = prerequisite.isEmpty ? 'No prerequisites' : 'Prerequisite: $prerequisite';
+    final pre = prerequisite.isEmpty
+        ? 'No prerequisites'
+        : 'Prerequisite: $prerequisite';
     return '$credits credits · $type · $pre';
   }
 }
 
 const sampleCourses = <Course>[
-  Course(code: 'CS201', name: 'Data Structures', credits: 3, type: 'Core', prerequisite: 'CS101'),
-  Course(code: 'CS215', name: 'Database Systems', credits: 3, type: 'Core', prerequisite: 'CS101'),
-  Course(code: 'MA210', name: 'Discrete Mathematics', credits: 3, type: 'Core', prerequisite: ''),
-  Course(code: 'CS230', name: 'Computer Organization', credits: 3, type: 'Core', prerequisite: 'CS110'),
-  Course(code: 'ST201', name: 'Probability & Statistics', credits: 3, type: 'Core', prerequisite: 'MA101'),
-  Course(code: 'HU204', name: 'Technical Writing', credits: 2, type: 'University requirement', prerequisite: ''),
+  Course(
+      code: 'CS201',
+      name: 'Data Structures',
+      credits: 3,
+      type: 'Core',
+      prerequisite: 'CS101'),
+  Course(
+      code: 'CS215',
+      name: 'Database Systems',
+      credits: 3,
+      type: 'Core',
+      prerequisite: 'CS101'),
+  Course(
+      code: 'MA210',
+      name: 'Discrete Mathematics',
+      credits: 3,
+      type: 'Core',
+      prerequisite: ''),
+  Course(
+      code: 'CS230',
+      name: 'Computer Organization',
+      credits: 3,
+      type: 'Core',
+      prerequisite: 'CS110'),
+  Course(
+      code: 'ST201',
+      name: 'Probability & Statistics',
+      credits: 3,
+      type: 'Core',
+      prerequisite: 'MA101'),
+  Course(
+      code: 'HU204',
+      name: 'Technical Writing',
+      credits: 2,
+      type: 'University requirement',
+      prerequisite: ''),
 ];
 
 /// 4.0 scale. Each university can override this table later.
@@ -65,8 +97,16 @@ const previousCredits = 34;
 const previousGpa = 3.32;
 
 const universities = <String>['Example University'];
-const faculties = <String>['Faculty of Computing', 'Faculty of Engineering', 'Faculty of Commerce'];
-const programs = <String>['Computer Science', 'Information Systems', 'Software Engineering'];
+const faculties = <String>[
+  'Faculty of Computing',
+  'Faculty of Engineering',
+  'Faculty of Commerce'
+];
+const programs = <String>[
+  'Computer Science',
+  'Information Systems',
+  'Software Engineering'
+];
 const levels = <String>[
   'Level 1 · Semester 1',
   'Level 1 · Semester 2',

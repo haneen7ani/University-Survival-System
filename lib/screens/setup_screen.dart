@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../data/sample_data.dart';
+import '../data/profile_store.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/avatar_editor.dart';
 import '../widgets/common.dart';
 import '../widgets/profile_fields.dart';
 import 'app_shell.dart';
 
-/// First-run screen: pick university, faculty, program and level.
 class SetupScreen extends StatefulWidget {
   const SetupScreen({super.key});
 
@@ -20,6 +21,28 @@ class _SetupScreenState extends State<SetupScreen> {
   String _faculty = faculties.first;
   String _program = programs.first;
   String _level = levels[2];
+
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  bool _isLoading = false;
+  bool _obscurePassword = true;
+  String? _errorMessage;
+
+  int get _programId {
+    switch (_program) {
+      case 'Information Systems':
+        return 2;
+      case 'Software Engineering':
+        return 3;
+      default:
+        return 1;
+    }
+  }
+
+  int get _levelNumber {
+    return (levels.indexOf(_level) ~/ 2) + 1;
+  }
 
   Future<void> _pick({
     required String title,
@@ -42,7 +65,8 @@ class _SetupScreenState extends State<SetupScreen> {
               ListTile(
                 title: Text(option),
                 trailing: option == current
-                    ? const Icon(Icons.check, color: Color.fromARGB(255, 51, 48, 112))
+                    ? const Icon(Icons.check,
+                        color: Color.fromARGB(255, 51, 48, 112))
                     : null,
                 onTap: () => Navigator.pop(context, option),
               ),
@@ -50,18 +74,89 @@ class _SetupScreenState extends State<SetupScreen> {
         ),
       ),
     );
-    if (choice != null) setState(() => onSelected(choice));
+
+    if (choice != null) {
+      setState(() => onSelected(choice));
+    }
   }
 
-  void _continue() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const AppShell()),
-    );
+  Future<void> _continue() async {
+    final name = ProfileStore.instance.name.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (name.isEmpty) {
+      setState(() => _errorMessage = 'Please enter your name.');
+      return;
+    }
+
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() => _errorMessage = 'Please enter a valid email.');
+      return;
+    }
+
+    if (password.length < 6) {
+      setState(() => _errorMessage = 'Password must be at least 6 characters.');
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await ApiService.register(
+        name: name,
+        email: email,
+        password: password,
+        level: _levelNumber,
+        programId: _programId,
+      );
+
+      final loginResult = await ApiService.login(
+        email: email,
+        password: password,
+      );
+
+      final token = loginResult['access_token'] as String;
+      final student = await ApiService.getMyStudent(token);
+
+      ApiService.accessToken = token;
+      ApiService.currentStudent = student;
+
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => const AppShell(),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final totalCredits = sampleCourses.fold<int>(0, (sum, c) => sum + c.credits);
+    final totalCredits =
+        sampleCourses.fold<int>(0, (sum, c) => sum + c.credits);
 
     return Scaffold(
       body: SafeArea(
@@ -77,21 +172,28 @@ class _SetupScreenState extends State<SetupScreen> {
                     color: const Color.fromARGB(255, 51, 48, 112),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.school, color: Colors.white, size: 22),
+                  child:
+                      const Icon(Icons.school, color: Colors.white, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text('University Survival System', style: AppTheme.heading(15)),
+                  child: Text(
+                    'University Survival System',
+                    style: AppTheme.heading(15),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 28),
-            Text('Set up your semester', style: AppTheme.heading(30)),
+            Text('Create your account', style: AppTheme.heading(30)),
             const SizedBox(height: 8),
             const Text(
-              'Tell us where you study and we will build your course list, '
-              'GPA tracker and planner around it.',
-              style: TextStyle(fontSize: 15, height: 1.5, color: AppColors.muted),
+              'Tell us where you study and create your student account.',
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.5,
+                color: AppColors.muted,
+              ),
             ),
             const SizedBox(height: 24),
             const Center(child: AvatarEditor(size: 96)),
@@ -99,6 +201,40 @@ class _SetupScreenState extends State<SetupScreen> {
             const NameField(),
             const SizedBox(height: 12),
             const GenderPicker(),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Email address',
+                prefixIcon: Icon(Icons.email_outlined),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _passwordController,
+              obscureText: _obscurePassword,
+              decoration: InputDecoration(
+                labelText: 'Password',
+                prefixIcon: const Icon(Icons.lock_outline),
+                filled: true,
+                fillColor: Colors.white,
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _obscurePassword = !_obscurePassword;
+                    });
+                  },
+                ),
+              ),
+            ),
             const SizedBox(height: 24),
             _SelectRow(
               label: 'University',
@@ -156,7 +292,8 @@ class _SetupScreenState extends State<SetupScreen> {
                       color: Color.fromARGB(255, 51, 48, 112),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.check, color: Colors.white, size: 20),
+                    child:
+                        const Icon(Icons.check, color: Colors.white, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -173,7 +310,10 @@ class _SetupScreenState extends State<SetupScreen> {
                         ),
                         const Text(
                           'found for your level and program',
-                          style: TextStyle(fontSize: 13, color: Color.fromARGB(255, 51, 48, 112)),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Color.fromARGB(255, 51, 48, 112),
+                          ),
                         ),
                       ],
                     ),
@@ -181,8 +321,24 @@ class _SetupScreenState extends State<SetupScreen> {
                 ],
               ),
             ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                _errorMessage!,
+                style: const TextStyle(color: Colors.red),
+              ),
+            ],
             const SizedBox(height: 32),
-            FilledButton(onPressed: _continue, child: const Text('Continue')),
+            FilledButton(
+              onPressed: _isLoading ? null : _continue,
+              child: _isLoading
+                  ? const SizedBox(
+                      height: 22,
+                      width: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Create Account'),
+            ),
             const SizedBox(height: 12),
             const Text(
               'You can change this anytime in your profile.',
@@ -197,7 +353,11 @@ class _SetupScreenState extends State<SetupScreen> {
 }
 
 class _SelectRow extends StatelessWidget {
-  const _SelectRow({required this.label, required this.value, required this.onTap});
+  const _SelectRow({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
 
   final String label;
   final String value;
@@ -225,7 +385,10 @@ class _SelectRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),

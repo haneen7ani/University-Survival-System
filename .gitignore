@@ -1,3 +1,4 @@
+
 # Flutter
 .dart_tool/
 build/
@@ -8,13 +9,17 @@ __pycache__/
 *.egg-info/
 venv/
 .venv/
+.venv*/
 
 # Environment variables
 .env
 
 # Local databases
-*.db
-
+backend/university.db
 # IDE
 .vscode/
 .idea/
+
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml

@@ -1,16 +1,23 @@
+
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, DeclarativeBase
-from app.core.config import settings
+from sqlalchemy.orm import sessionmaker, declarative_base
 
-engine = create_engine(
-    settings.DATABASE_URL,
-    connect_args={"check_same_thread": False}  # Essential لـ SQLite
+DATABASE_URL = (
+    "mssql+pyodbc://@localhost\\SQLEXPRESS/university_survival_db"
+    "?driver=ODBC+Driver+18+for+SQL+Server"
+    "&trusted_connection=yes"
+    "&TrustServerCertificate=yes"
 )
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+engine = create_engine(DATABASE_URL, echo=False)
 
-class Base(DeclarativeBase):
-    pass
+SessionLocal = sessionmaker(
+    autocommit=False,
+    autoflush=False,
+    bind=engine
+)
+
+Base = declarative_base()
 
 
 def get_db():
