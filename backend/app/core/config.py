@@ -1,11 +1,10 @@
 from pydantic_settings import BaseSettings
-from typing import Optional
 import secrets
 
 
 class Settings(BaseSettings):
     # Database
-    DATABASE_URL: str = "sqlite:///./university.db"
+    DATABASE_URL: str
 
     # App
     APP_NAME: str = "University Survival API"

@@ -13,8 +13,6 @@ class GradeModel(Base):
     grade_points = Column(Numeric(4, 2), nullable=True)
 
     enrollment = relationship("EnrollmentModel", back_populates="grade", uselist=False)
-    student = relationship("StudentModel", back_populates="grades", viewonly=True)
-
     __table_args__ = (
         UniqueConstraint("enrollment_id", name="grade_enrollment_id_key"),
         CheckConstraint("score >= 0 AND score <= 100", name="grade_score_check"),

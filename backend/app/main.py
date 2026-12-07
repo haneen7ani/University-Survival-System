@@ -32,7 +32,6 @@ from app.database import Base, engine
 
 from app.core import auth
 
-Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="University Survival API",
