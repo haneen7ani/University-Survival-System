@@ -1,3 +1,4 @@
+
 from pydantic import BaseModel, ConfigDict
 from typing import Optional
 
@@ -10,6 +11,10 @@ class EnrollmentBase(BaseModel):
 
 class EnrollmentCreate(EnrollmentBase):
     pass
+
+
+class StudentEnrollmentCreate(BaseModel):
+    course_offering_id: int
 
 
 class EnrollmentUpdate(BaseModel):

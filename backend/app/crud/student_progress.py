@@ -1,4 +1,3 @@
-
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
@@ -21,12 +20,7 @@ class CRUDStudentProgress(
         StudentProgressUpdate
     ]
 ):
-
-    def get(
-        self,
-        db: Session,
-        id: int
-    ) -> StudentProgressModel | None:
+    def get(self, db: Session, id: int) -> StudentProgressModel | None:
         return (
             db.query(StudentProgressModel)
             .filter(StudentProgressModel.student_id == id)

@@ -1,7 +1,8 @@
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-# استيراد كل راوتر بشكل مباشر من ملفه
+# Import routers
 from app.routers import university
 from app.routers import college
 from app.routers import program
@@ -39,15 +40,16 @@ app = FastAPI(
     version="1.0.0"
 )
 
+# CORS configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# تسجيل الراوترز
+# Register routers
 app.include_router(university.router)
 app.include_router(college.router)
 app.include_router(program.router)
@@ -79,7 +81,10 @@ app.include_router(auth.router, prefix="/auth", tags=["Auth"])
 
 @app.get("/")
 def root():
-    return {"message": "University Survival API", "version": "1.0.0"}
+    return {
+        "message": "University Survival API",
+        "version": "1.0.0"
+    }
 
 
 @app.get("/health")

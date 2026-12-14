@@ -1,4 +1,5 @@
-from pydantic import BaseModel, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional
 
 
@@ -11,4 +12,4 @@ class StudentCharacterRead(BaseModel):
 
 
 class StudentCharacterUpdate(BaseModel):
-    current_stage: Optional[int] = None
+    current_stage: Optional[int] = Field(default=None, ge=1)

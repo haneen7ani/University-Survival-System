@@ -1,4 +1,5 @@
-from pydantic import BaseModel, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 from typing import Optional
 
@@ -12,9 +13,8 @@ class StudyPlanCreate(StudyPlanBase):
     pass
 
 
-class StudyPlanUpdate(StudyPlanBase):
-    student_id: Optional[int] = None
-    semester_id: Optional[int] = None
+class StudyPlanUpdate(BaseModel):
+    semester_id: Optional[int] = Field(default=None, gt=0)
 
 
 class StudyPlanRead(StudyPlanBase):

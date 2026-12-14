@@ -1,20 +1,28 @@
 
 from sqlalchemy import create_engine
+from sqlalchemy.engine import URL
 from sqlalchemy.orm import sessionmaker, declarative_base
 
-DATABASE_URL = (
-    "mssql+pyodbc://@localhost\\SQLEXPRESS/university_survival_db"
-    "?driver=ODBC+Driver+18+for+SQL+Server"
-    "&trusted_connection=yes"
-    "&TrustServerCertificate=yes"
+from app.core.config import settings
+
+
+connection_url = URL.create(
+    "mssql+pyodbc",
+    query={
+        "odbc_connect": settings.ODBC_CONNECTION_STRING
+    },
 )
 
-engine = create_engine(DATABASE_URL, echo=False)
+engine = create_engine(
+    connection_url,
+    echo=False,
+    pool_pre_ping=True,
+)
 
 SessionLocal = sessionmaker(
     autocommit=False,
     autoflush=False,
-    bind=engine
+    bind=engine,
 )
 
 Base = declarative_base()

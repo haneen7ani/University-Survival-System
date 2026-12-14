@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import '../data/sample_data.dart';
@@ -17,40 +18,313 @@ class SetupScreen extends StatefulWidget {
 }
 
 class _SetupScreenState extends State<SetupScreen> {
-  String _university = universities.first;
-  String _faculty = faculties.first;
-  String _program = programs.first;
-  String _level = levels[2];
-
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
+  Map<String, dynamic>? _selectedUniversity;
+  Map<String, dynamic>? _selectedCollege;
+  Map<String, dynamic>? _selectedProgram;
+
+  String _level = levels.first;
+
+  List<Map<String, dynamic>> _universities = [];
+  List<Map<String, dynamic>> _colleges = [];
+  List<Map<String, dynamic>> _programs = [];
+
   bool _isLoading = false;
+  bool _isLoadingUniversities = false;
+  bool _isLoadingColleges = false;
+  bool _isLoadingPrograms = false;
   bool _obscurePassword = true;
+
   String? _errorMessage;
 
-  int get _programId {
-    switch (_program) {
-      case 'Information Systems':
-        return 2;
-      case 'Software Engineering':
-        return 3;
-      default:
-        return 1;
+  int get _levelNumber => levels.indexOf(_level) + 1;
+
+  String _recordName(Map<String, dynamic>? record) {
+    if (record == null) return 'Not selected';
+
+    return (record['name'] ?? '').toString();
+  }
+
+  int? _recordId(
+    Map<String, dynamic>? record,
+    String key,
+  ) {
+    if (record == null) return null;
+
+    return int.tryParse(record[key].toString());
+  }
+
+  List<Map<String, dynamic>> _parseRecords(
+    List<dynamic> records,
+  ) {
+    return records
+        .whereType<Map>()
+        .map((record) => Map<String, dynamic>.from(record))
+        .toList();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUniversities();
+  }
+
+  Future<void> _loadUniversities() async {
+    setState(() {
+      _isLoadingUniversities = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final result = await ApiService.getUniversities();
+
+      final records = _parseRecords(result);
+
+      // Remove duplicate universities with the same name.
+      final uniqueUniversities = <String, Map<String, dynamic>>{};
+
+      for (final university in records) {
+        final name = (university['name'] ?? '').toString().trim();
+
+        if (name.isNotEmpty) {
+          uniqueUniversities.putIfAbsent(name, () => university);
+        }
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _universities = uniqueUniversities.values.toList();
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _errorMessage = 'Could not load universities: $e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingUniversities = false);
+      }
     }
   }
 
-  int get _levelNumber {
-    return (levels.indexOf(_level) ~/ 2) + 1;
+  Future<void> _loadColleges(int universityId) async {
+    setState(() {
+      _isLoadingColleges = true;
+      _colleges = [];
+      _programs = [];
+      _selectedCollege = null;
+      _selectedProgram = null;
+    });
+
+    try {
+      final result = await ApiService.getColleges(
+        universityId: universityId,
+      );
+
+      final records = _parseRecords(result);
+
+      if (!mounted) return;
+
+      setState(() {
+        _colleges = records;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _errorMessage = 'Could not load colleges: $e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingColleges = false);
+      }
+    }
   }
 
-  Future<void> _pick({
+  Future<void> _loadPrograms({
+    required int collegeId,
+    required int studyYear,
+  }) async {
+    setState(() {
+      _isLoadingPrograms = true;
+      _programs = [];
+      _selectedProgram = null;
+    });
+
+    try {
+      final result = await ApiService.getPrograms(
+        collegeId: collegeId,
+        studyYear: studyYear,
+      );
+
+      final records = _parseRecords(result);
+
+      if (!mounted) return;
+
+      setState(() {
+        _programs = records;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _errorMessage = 'Could not load programs: $e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingPrograms = false);
+      }
+    }
+  }
+
+  Future<void> _selectUniversity() async {
+    if (_universities.isEmpty) return;
+
+    final choice = await _pickRecord(
+      title: 'University',
+      options: _universities,
+      current: _selectedUniversity,
+      idKey: 'university_id',
+    );
+
+    if (choice == null || !mounted) return;
+
+    final universityId = _recordId(choice, 'university_id');
+
+    if (universityId == null) return;
+
+    setState(() {
+      _selectedUniversity = choice;
+      _selectedCollege = null;
+      _selectedProgram = null;
+      _colleges = [];
+      _programs = [];
+      _errorMessage = null;
+    });
+
+    await _loadColleges(universityId);
+  }
+
+  Future<void> _selectCollege() async {
+    if (_colleges.isEmpty) return;
+
+    final choice = await _pickRecord(
+      title: 'Faculty',
+      options: _colleges,
+      current: _selectedCollege,
+      idKey: 'college_id',
+    );
+
+    if (choice == null || !mounted) return;
+
+    final collegeId = _recordId(choice, 'college_id');
+
+    if (collegeId == null) return;
+
+    setState(() {
+      _selectedCollege = choice;
+      _selectedProgram = null;
+      _programs = [];
+      _errorMessage = null;
+    });
+
+    await _loadPrograms(
+      collegeId: collegeId,
+      studyYear: _levelNumber,
+    );
+  }
+
+  Future<void> _selectLevel() async {
+    final choice = await _pickString(
+      title: 'Academic level',
+      options: levels,
+      current: _level,
+    );
+
+    if (choice == null || !mounted) return;
+
+    setState(() {
+      _level = choice;
+      _selectedProgram = null;
+      _programs = [];
+      _errorMessage = null;
+    });
+
+    final collegeId = _recordId(
+      _selectedCollege,
+      'college_id',
+    );
+
+    if (collegeId != null) {
+      await _loadPrograms(
+        collegeId: collegeId,
+        studyYear: _levelNumber,
+      );
+    }
+  }
+
+  Future<void> _selectProgram() async {
+    if (_programs.isEmpty) return;
+
+    final choice = await _pickRecord(
+      title: 'Program',
+      options: _programs,
+      current: _selectedProgram,
+      idKey: 'program_id',
+    );
+
+    if (choice == null || !mounted) return;
+
+    setState(() {
+      _selectedProgram = choice;
+      _errorMessage = null;
+    });
+  }
+
+  Future<Map<String, dynamic>?> _pickRecord({
+    required String title,
+    required List<Map<String, dynamic>> options,
+    required Map<String, dynamic>? current,
+    required String idKey,
+  }) async {
+    return showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(title, style: AppTheme.heading(18)),
+            ),
+            for (final option in options)
+              ListTile(
+                title: Text(_recordName(option)),
+                trailing: option[idKey] == current?[idKey]
+                    ? const Icon(
+                        Icons.check,
+                        color: Color.fromARGB(255, 51, 48, 112),
+                      )
+                    : null,
+                onTap: () => Navigator.pop(context, option),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<String?> _pickString({
     required String title,
     required List<String> options,
     required String current,
-    required ValueChanged<String> onSelected,
   }) async {
-    final choice = await showModalBottomSheet<String>(
+    return showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -65,8 +339,10 @@ class _SetupScreenState extends State<SetupScreen> {
               ListTile(
                 title: Text(option),
                 trailing: option == current
-                    ? const Icon(Icons.check,
-                        color: Color.fromARGB(255, 51, 48, 112))
+                    ? const Icon(
+                        Icons.check,
+                        color: Color.fromARGB(255, 51, 48, 112),
+                      )
                     : null,
                 onTap: () => Navigator.pop(context, option),
               ),
@@ -74,16 +350,17 @@ class _SetupScreenState extends State<SetupScreen> {
         ),
       ),
     );
-
-    if (choice != null) {
-      setState(() => onSelected(choice));
-    }
   }
 
   Future<void> _continue() async {
     final name = ProfileStore.instance.name.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
+
+    final programId = _recordId(
+      _selectedProgram,
+      'program_id',
+    );
 
     if (name.isEmpty) {
       setState(() => _errorMessage = 'Please enter your name.');
@@ -95,8 +372,25 @@ class _SetupScreenState extends State<SetupScreen> {
       return;
     }
 
-    if (password.length < 6) {
-      setState(() => _errorMessage = 'Password must be at least 6 characters.');
+    if (password.length < 8) {
+      setState(() {
+        _errorMessage = 'Password must be at least 8 characters.';
+      });
+      return;
+    }
+
+    if (_selectedUniversity == null) {
+      setState(() => _errorMessage = 'Please select a university.');
+      return;
+    }
+
+    if (_selectedCollege == null) {
+      setState(() => _errorMessage = 'Please select a faculty.');
+      return;
+    }
+
+    if (_selectedProgram == null || programId == null) {
+      setState(() => _errorMessage = 'Please select a valid program.');
       return;
     }
 
@@ -111,7 +405,7 @@ class _SetupScreenState extends State<SetupScreen> {
         email: email,
         password: password,
         level: _levelNumber,
-        programId: _programId,
+        programId: programId,
       );
 
       final loginResult = await ApiService.login(
@@ -155,8 +449,9 @@ class _SetupScreenState extends State<SetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final totalCredits =
-        sampleCourses.fold<int>(0, (sum, c) => sum + c.credits);
+    final universityName = _recordName(_selectedUniversity);
+    final collegeName = _recordName(_selectedCollege);
+    final programName = _recordName(_selectedProgram);
 
     return Scaffold(
       body: SafeArea(
@@ -172,8 +467,11 @@ class _SetupScreenState extends State<SetupScreen> {
                     color: const Color.fromARGB(255, 51, 48, 112),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child:
-                      const Icon(Icons.school, color: Colors.white, size: 22),
+                  child: const Icon(
+                    Icons.school,
+                    color: Colors.white,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -236,49 +534,62 @@ class _SetupScreenState extends State<SetupScreen> {
               ),
             ),
             const SizedBox(height: 24),
+
             _SelectRow(
               label: 'University',
-              value: _university,
-              onTap: () => _pick(
-                title: 'University',
-                options: universities,
-                current: _university,
-                onSelected: (v) => _university = v,
-              ),
+              value: _isLoadingUniversities
+                  ? 'Loading universities...'
+                  : _universities.isEmpty
+                      ? 'No universities available'
+                      : universityName == 'Not selected'
+                          ? 'Select university'
+                          : universityName,
+              isLoading: _isLoadingUniversities,
+              enabled: !_isLoadingUniversities && _universities.isNotEmpty,
+              onTap: _selectUniversity,
             ),
             const SizedBox(height: 12),
+
             _SelectRow(
               label: 'Faculty',
-              value: _faculty,
-              onTap: () => _pick(
-                title: 'Faculty',
-                options: faculties,
-                current: _faculty,
-                onSelected: (v) => _faculty = v,
-              ),
+              value: _isLoadingColleges
+                  ? 'Loading faculties...'
+                  : _selectedUniversity == null
+                      ? 'Select university first'
+                      : _colleges.isEmpty
+                          ? 'No faculties available yet'
+                          : collegeName == 'Not selected'
+                              ? 'Select faculty'
+                              : collegeName,
+              isLoading: _isLoadingColleges,
+              enabled: !_isLoadingColleges && _colleges.isNotEmpty,
+              onTap: _selectCollege,
             ),
             const SizedBox(height: 12),
-            _SelectRow(
-              label: 'Program',
-              value: _program,
-              onTap: () => _pick(
-                title: 'Program',
-                options: programs,
-                current: _program,
-                onSelected: (v) => _program = v,
-              ),
-            ),
-            const SizedBox(height: 12),
+
             _SelectRow(
               label: 'Academic level',
               value: _level,
-              onTap: () => _pick(
-                title: 'Academic level',
-                options: levels,
-                current: _level,
-                onSelected: (v) => _level = v,
-              ),
+              onTap: _selectLevel,
             ),
+            const SizedBox(height: 12),
+
+            _SelectRow(
+              label: 'Program',
+              value: _isLoadingPrograms
+                  ? 'Loading programs...'
+                  : _selectedCollege == null
+                      ? 'Select faculty first'
+                      : _programs.isEmpty
+                          ? 'No programs available for this level'
+                          : programName == 'Not selected'
+                              ? 'Select program'
+                              : programName,
+              isLoading: _isLoadingPrograms,
+              enabled: !_isLoadingPrograms && _programs.isNotEmpty,
+              onTap: _selectProgram,
+            ),
+
             const SizedBox(height: 24),
             AppCard(
               color: AppColors.primarySoft,
@@ -292,8 +603,11 @@ class _SetupScreenState extends State<SetupScreen> {
                       color: Color.fromARGB(255, 51, 48, 112),
                       shape: BoxShape.circle,
                     ),
-                    child:
-                        const Icon(Icons.check, color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.check,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -301,7 +615,7 @@ class _SetupScreenState extends State<SetupScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${sampleCourses.length} courses · $totalCredits credit hours',
+                          '${_selectedProgram == null ? 'No program selected' : programName} · $_level',
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -309,7 +623,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           ),
                         ),
                         const Text(
-                          'found for your level and program',
+                          'Your curriculum will be loaded from your program.',
                           style: TextStyle(
                             fontSize: 13,
                             color: Color.fromARGB(255, 51, 48, 112),
@@ -321,6 +635,7 @@ class _SetupScreenState extends State<SetupScreen> {
                 ],
               ),
             ),
+
             if (_errorMessage != null) ...[
               const SizedBox(height: 16),
               Text(
@@ -328,6 +643,7 @@ class _SetupScreenState extends State<SetupScreen> {
                 style: const TextStyle(color: Colors.red),
               ),
             ],
+
             const SizedBox(height: 32),
             FilledButton(
               onPressed: _isLoading ? null : _continue,
@@ -343,7 +659,10 @@ class _SetupScreenState extends State<SetupScreen> {
             const Text(
               'You can change this anytime in your profile.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppColors.muted),
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.muted,
+              ),
             ),
           ],
         ),
@@ -357,16 +676,20 @@ class _SelectRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onTap,
+    this.enabled = true,
+    this.isLoading = false,
   });
 
   final String label;
   final String value;
   final VoidCallback onTap;
+  final bool enabled;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      onTap: onTap,
+      onTap: enabled ? onTap : null,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
@@ -385,15 +708,26 @@ class _SelectRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
+                    color: enabled ? null : AppColors.muted,
                   ),
                 ),
               ],
             ),
           ),
-          const Icon(Icons.keyboard_arrow_down, color: AppColors.muted),
+          if (isLoading)
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else
+            const Icon(
+              Icons.keyboard_arrow_down,
+              color: AppColors.muted,
+            ),
         ],
       ),
     );

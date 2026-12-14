@@ -1,11 +1,12 @@
-from pydantic import BaseModel, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 from typing import Optional
 
 
 class NotificationBase(BaseModel):
-    student_id: int
-    title: str
+    student_id: int = Field(gt=0)
+    title: str = Field(min_length=1, max_length=200)
     message: Optional[str] = None
     scheduled_at: Optional[datetime] = None
     is_read: bool = False
@@ -15,9 +16,8 @@ class NotificationCreate(NotificationBase):
     pass
 
 
-class NotificationUpdate(NotificationBase):
-    student_id: Optional[int] = None
-    title: Optional[str] = None
+class NotificationUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=200)
     message: Optional[str] = None
     scheduled_at: Optional[datetime] = None
     is_read: Optional[bool] = None

@@ -22,3 +22,15 @@ class CourseOfferingRead(CourseOfferingBase):
     course_offering_id: int
 
     model_config = ConfigDict(from_attributes=True)
+    
+    
+class StudentCurriculumCourseRead(BaseModel):
+    course_offering_id: int
+    course_id: int
+    code: str
+    name: str
+    credit_hour: Optional[int] = None
+    semester_id: int
+    is_required: bool
+    is_enrolled: bool
+    enrollment_status: Optional[str] = None

@@ -70,12 +70,69 @@ class ApiService {
     );
 
     if (response.statusCode == 200) {
-      final studentData = jsonDecode(response.body) as Map<String, dynamic>;
+      final studentData =
+          jsonDecode(response.body) as Map<String, dynamic>;
       currentStudent = studentData;
       return studentData;
     }
 
     throw Exception('Could not get student: ${response.body}');
+  }
+
+  // Get all universities
+  static Future<List<dynamic>> getUniversities() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/universities/'),
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as List<dynamic>;
+    }
+
+    throw Exception('Could not load universities: ${response.body}');
+  }
+
+  // Get colleges, optionally filtered by university
+  static Future<List<dynamic>> getColleges({
+    int? universityId,
+  }) async {
+    final uri = Uri.parse('$baseUrl/colleges/').replace(
+      queryParameters: {
+        if (universityId != null)
+          'university_id': universityId.toString(),
+      },
+    );
+
+    final response = await http.get(uri);
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as List<dynamic>;
+    }
+
+    throw Exception('Could not load colleges: ${response.body}');
+  }
+
+  // Get registration programs, optionally filtered by college and level
+  static Future<List<dynamic>> getPrograms({
+    int? collegeId,
+    int? studyYear,
+  }) async {
+    final uri = Uri.parse('$baseUrl/programs/').replace(
+      queryParameters: {
+        if (collegeId != null)
+          'college_id': collegeId.toString(),
+        if (studyYear != null)
+          'study_year': studyYear.toString(),
+      },
+    );
+
+    final response = await http.get(uri);
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as List<dynamic>;
+    }
+
+    throw Exception('Could not load programs: ${response.body}');
   }
 
   // Update current student's profile
@@ -207,21 +264,6 @@ class ApiService {
     throw Exception('Could not get course offerings: ${response.body}');
   }
 
-  // Get enrollments for a student
-  static Future<List<dynamic>> getStudentEnrollments(
-    int studentId,
-  ) async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/enrollments/student/$studentId'),
-    );
-
-    if (response.statusCode == 200) {
-      return jsonDecode(response.body) as List<dynamic>;
-    }
-
-    throw Exception('Could not get enrollments: ${response.body}');
-  }
-
   // Get enrollments for the logged-in student
   static Future<List<dynamic>> getMyEnrollments() async {
     if (accessToken == null) {
@@ -242,8 +284,64 @@ class ApiService {
     throw Exception('Could not load my enrollments: ${response.body}');
   }
 
+  // Get the current student's curriculum for a semester
+  static Future<List<dynamic>> getMyCurriculum(
+    int semesterId,
+  ) async {
+    if (accessToken == null) {
+      throw Exception('Please login first');
+    }
+
+    final response = await http.get(
+      Uri.parse(
+        '$baseUrl/course-offerings/my-curriculum?semester_id=$semesterId',
+      ),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+      },
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as List<dynamic>;
+    }
+
+    throw Exception(
+      'Could not load curriculum: ${response.body}',
+    );
+  }
+
+  // Register the logged-in student in a course
+  static Future<Map<String, dynamic>> registerCourse({
+    required int courseOfferingId,
+  }) async {
+    if (accessToken == null) {
+      throw Exception('Please login first');
+    }
+
+    final response = await http.post(
+      Uri.parse('$baseUrl/enrollments/register'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode({
+        'course_offering_id': courseOfferingId,
+      }),
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    }
+
+    throw Exception('Could not register course: ${response.body}');
+  }
+
   // Get tasks for the logged-in student
   static Future<List<dynamic>> getTasks() async {
+    if (accessToken == null) {
+      throw Exception('Please login first');
+    }
+
     final response = await http.get(
       Uri.parse('$baseUrl/tasks/'),
       headers: {
@@ -265,6 +363,10 @@ class ApiService {
     required String taskType,
     required DateTime dueDate,
   }) async {
+    if (accessToken == null) {
+      throw Exception('Please login first');
+    }
+
     final response = await http.post(
       Uri.parse('$baseUrl/tasks/'),
       headers: {
@@ -292,6 +394,10 @@ class ApiService {
     required int taskId,
     required bool isCompleted,
   }) async {
+    if (accessToken == null) {
+      throw Exception('Please login first');
+    }
+
     final response = await http.patch(
       Uri.parse('$baseUrl/tasks/$taskId'),
       headers: {
@@ -313,6 +419,10 @@ class ApiService {
 
   // Delete a task
   static Future<void> deleteTask(int taskId) async {
+    if (accessToken == null) {
+      throw Exception('Please login first');
+    }
+
     final response = await http.delete(
       Uri.parse('$baseUrl/tasks/$taskId'),
       headers: {

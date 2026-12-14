@@ -12,8 +12,12 @@ class StudentBase(BaseModel):
     program_id: int
 
 
-class StudentCreate(StudentBase):
+class StudentCreate(BaseModel):
+    name: str
+    email: EmailStr
     password: str = Field(..., min_length=8)
+    level: Optional[int] = None
+    program_id: int
 
 
 class StudentUpdate(StudentBase):

@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
@@ -121,9 +122,11 @@ class _GpaScreenState extends State<GpaScreen> {
         _allEntries = entries;
         _cumulativeGpa = _toDouble(student['gpa']) ?? 0;
 
+        // Select the latest semester automatically.
         if (!availableSemesters.contains(_selectedSemesterId)) {
-          _selectedSemesterId =
-              entries.isNotEmpty ? entries.first.semesterId : null;
+          _selectedSemesterId = availableSemesters.isNotEmpty
+              ? availableSemesters.reduce((a, b) => a > b ? a : b)
+              : null;
         }
 
         _loading = false;

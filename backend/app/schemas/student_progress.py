@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional
 
 
@@ -12,6 +12,6 @@ class StudentProgressRead(BaseModel):
 
 
 class StudentProgressUpdate(BaseModel):
-    total_xp: Optional[int] = None
-    level: Optional[int] = None
-    current_streak: Optional[int] = None
+    total_xp: Optional[int] = Field(default=None, ge=0)
+    level: Optional[int] = Field(default=None, ge=1)
+    current_streak: Optional[int] = Field(default=None, ge=0)

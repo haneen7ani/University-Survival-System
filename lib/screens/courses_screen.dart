@@ -13,9 +13,10 @@ class CoursesScreen extends StatefulWidget {
 }
 
 class _CoursesScreenState extends State<CoursesScreen> {
-  bool _fullPlan = false;
-
+  bool _secondSemester = false;
   late Future<List<dynamic>> _coursesFuture;
+
+  final Set<int> _registeringCourses = {};
 
   @override
   void initState() {
@@ -23,15 +24,43 @@ class _CoursesScreenState extends State<CoursesScreen> {
     _loadCourses();
   }
 
-  void _loadCourses() {
-    _coursesFuture = _fullPlan
-        ? ApiService.getCourses()
-        : ApiService.getMyEnrollments();
+  int _toInt(dynamic value) {
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
   }
 
-  void _changeView(bool fullPlan) {
+  Future<List<dynamic>> _fetchCurriculum() async {
+    var student = ApiService.currentStudent;
+
+    if (student == null) {
+      final token = ApiService.accessToken;
+
+      if (token == null) {
+        throw Exception('Please login first');
+      }
+
+      student = await ApiService.getMyStudent(token);
+    }
+
+    final level = _toInt(student['level']);
+
+    if (level < 1 || level > 4) {
+      throw Exception('Invalid student level');
+    }
+
+    final semesterId =
+        (level - 1) * 2 + (_secondSemester ? 2 : 1);
+
+    return ApiService.getMyCurriculum(semesterId);
+  }
+
+  void _loadCourses() {
+    _coursesFuture = _fetchCurriculum();
+  }
+
+  void _changeSemester(bool secondSemester) {
     setState(() {
-      _fullPlan = fullPlan;
+      _secondSemester = secondSemester;
       _loadCourses();
     });
   }
@@ -42,23 +71,61 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
-  int _toInt(dynamic value) {
-    if (value is num) return value.toInt();
-    return int.tryParse(value?.toString() ?? '') ?? 0;
-  }
+  Future<void> _registerCourse(
+    Map<String, dynamic> course,
+  ) async {
+    final offeringId = _toInt(course['course_offering_id']);
 
-  String _courseCode(Map<String, dynamic> course) {
-    return (course[_fullPlan ? 'code' : 'course_code'] ?? '')
-        .toString();
-  }
+    if (offeringId == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Course offering ID is missing. Please check the curriculum API.',
+          ),
+        ),
+      );
+      return;
+    }
 
-  String _courseName(Map<String, dynamic> course) {
-    return (course[_fullPlan ? 'name' : 'course_name'] ?? '')
-        .toString();
-  }
+    setState(() {
+      _registeringCourses.add(offeringId);
+    });
 
-  int _creditHours(Map<String, dynamic> course) {
-    return _toInt(course['credit_hour']);
+    try {
+      await ApiService.registerCourse(
+        courseOfferingId: offeringId,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _loadCourses();
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Course registered successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Registration failed: ${e.toString()}',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _registeringCourses.remove(offeringId);
+        });
+      }
+    }
   }
 
   @override
@@ -67,7 +134,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       children: [
         const ScreenHeader(
           title: 'My courses',
-          subtitle: 'Courses connected to your university database',
+          subtitle: 'Your courses based on your study level',
         ),
         const SizedBox(height: 16),
 
@@ -81,17 +148,17 @@ class _CoursesScreenState extends State<CoursesScreen> {
             children: [
               Expanded(
                 child: _SegmentButton(
-                  label: 'This semester',
-                  selected: !_fullPlan,
-                  onTap: () => _changeView(false),
+                  label: 'Semester one',
+                  selected: !_secondSemester,
+                  onTap: () => _changeSemester(false),
                 ),
               ),
               const SizedBox(width: 4),
               Expanded(
                 child: _SegmentButton(
-                  label: 'Full study plan',
-                  selected: _fullPlan,
-                  onTap: () => _changeView(true),
+                  label: 'Semester two',
+                  selected: _secondSemester,
+                  onTap: () => _changeSemester(true),
                 ),
               ),
             ],
@@ -103,7 +170,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
         FutureBuilder<List<dynamic>>(
           future: _coursesFuture,
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
+            if (snapshot.connectionState ==
+                ConnectionState.waiting) {
               return const Center(
                 child: Padding(
                   padding: EdgeInsets.all(32),
@@ -122,10 +190,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                       color: AppColors.muted,
                     ),
                     const SizedBox(height: 12),
-                    Text(
-                      _fullPlan
-                          ? 'Could not load the study plan.'
-                          : 'Could not load your enrolled courses.',
+                    const Text(
+                      'Could not load your semester courses.',
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
@@ -141,11 +207,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
             final courses = snapshot.data ?? [];
 
             if (courses.isEmpty) {
-              return AppCard(
+              return const AppCard(
                 child: Text(
-                  _fullPlan
-                      ? 'No courses found in the study plan.'
-                      : 'You are not enrolled in any courses yet.',
+                  'No courses found for this semester.',
                   textAlign: TextAlign.center,
                 ),
               );
@@ -154,8 +218,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
             final totalCredits = courses.fold<int>(
               0,
               (sum, item) {
-                final course = Map<String, dynamic>.from(item as Map);
-                return sum + _creditHours(course);
+                final course =
+                    Map<String, dynamic>.from(item as Map);
+
+                return sum + _toInt(course['credit_hour']);
               },
             );
 
@@ -163,7 +229,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${courses.length} courses · $totalCredits credit hours',
+                  '${courses.length} courses · '
+                  '$totalCredits credit hours',
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.muted,
@@ -172,94 +239,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                 const SizedBox(height: 12),
 
                 for (final item in courses) ...[
-                  Builder(
-                    builder: (context) {
-                      final course =
-                          Map<String, dynamic>.from(item as Map);
-
-                      final code = _courseCode(course);
-                      final name = _courseName(course);
-                      final credits = _creditHours(course);
-
-                      final semesterName =
-                          course['semester_name']?.toString();
-
-                      final status =
-                          course['status']?.toString();
-
-                      return AppCard(
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    code,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.5,
-                                      color: Color.fromARGB(
-                                        255,
-                                        51,
-                                        48,
-                                        112,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    name,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    '$credits credit hours',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.muted,
-                                    ),
-                                  ),
-
-                                  if (!_fullPlan &&
-                                      semesterName != null) ...[
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      semesterName,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.muted,
-                                      ),
-                                    ),
-                                  ],
-
-                                  if (!_fullPlan &&
-                                      status != null) ...[
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      'Status: $status',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.muted,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const Icon(
-                              Icons.menu_book_outlined,
-                              color: AppColors.muted,
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                  _buildCourseCard(
+                    Map<String, dynamic>.from(item as Map),
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -268,6 +249,141 @@ class _CoursesScreenState extends State<CoursesScreen> {
           },
         ),
       ],
+    );
+  }
+
+  Widget _buildCourseCard(Map<String, dynamic> course) {
+    final code = course['code']?.toString() ?? '';
+    final name = course['name']?.toString() ?? '';
+    final credits = _toInt(course['credit_hour']);
+
+    final isEnrolled = course['is_enrolled'] == true;
+    final status = course['enrollment_status']?.toString();
+
+    final isCompleted = status == 'completed';
+
+    final offeringId = _toInt(course['course_offering_id']);
+    final isRegistering = _registeringCourses.contains(offeringId);
+
+    final statusText = !isEnrolled
+        ? 'Not enrolled'
+        : isCompleted
+            ? 'Completed'
+            : 'Enrolled';
+
+    final statusColor = !isEnrolled
+        ? AppColors.muted
+        : isCompleted
+            ? Colors.green.shade700
+            : const Color(0xFF333070);
+
+    final statusBackground = !isEnrolled
+        ? const Color(0xFFF0F0F3)
+        : isCompleted
+            ? const Color(0xFFE5F4E9)
+            : const Color(0xFFE9E9F4);
+
+    return AppCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  code,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    color: Color.fromARGB(255, 51, 48, 112),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  '$credits credit hours',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.muted,
+                  ),
+                ),
+                const SizedBox(height: 9),
+
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusBackground,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    statusText,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: statusColor,
+                    ),
+                  ),
+                ),
+
+                if (!isEnrolled) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 36,
+                    child: FilledButton(
+                      onPressed: offeringId == 0 || isRegistering
+                          ? null
+                          : () => _registerCourse(course),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF333070),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                        ),
+                      ),
+                      child: isRegistering
+                          ? const SizedBox(
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Register',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(
+            isCompleted
+                ? Icons.check_circle_outline
+                : isEnrolled
+                    ? Icons.menu_book
+                    : Icons.menu_book_outlined,
+            color: isCompleted
+                ? Colors.green.shade700
+                : AppColors.muted,
+          ),
+        ],
+      ),
     );
   }
 }
