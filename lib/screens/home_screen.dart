@@ -548,7 +548,7 @@ class _StatCard extends StatelessWidget {
       radius: 20,
       onTap: onTap,
       child: SizedBox(
-        height: 80,
+        height: 90,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
